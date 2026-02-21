@@ -15,9 +15,10 @@ const updateSchema = z.object({
   sortOrder: z.number().int().optional(),
 });
 
-notebookRouter.get('/', async (_req, res, next) => {
+notebookRouter.get('/', async (req, res, next) => {
   try {
     const notebooks = await prisma.notebook.findMany({
+      where: { userId: req.userId! },
       include: {
         sections: {
           orderBy: { sortOrder: 'asc' },
@@ -37,10 +38,14 @@ notebookRouter.get('/', async (_req, res, next) => {
 notebookRouter.post('/', async (req, res, next) => {
   try {
     const data = createSchema.parse(req.body);
-    const maxOrder = await prisma.notebook.aggregate({ _max: { sortOrder: true } });
+    const maxOrder = await prisma.notebook.aggregate({
+      where: { userId: req.userId! },
+      _max: { sortOrder: true },
+    });
     const notebook = await prisma.notebook.create({
       data: {
         ...data,
+        userId: req.userId!,
         sortOrder: (maxOrder._max.sortOrder ?? -1) + 1,
       },
       include: {
@@ -57,7 +62,7 @@ notebookRouter.put('/:id', async (req, res, next) => {
   try {
     const data = updateSchema.parse(req.body);
     const notebook = await prisma.notebook.update({
-      where: { id: req.params.id },
+      where: { id: req.params.id, userId: req.userId! },
       data,
       include: { sections: true },
     });
@@ -69,7 +74,7 @@ notebookRouter.put('/:id', async (req, res, next) => {
 
 notebookRouter.delete('/:id', async (req, res, next) => {
   try {
-    await prisma.notebook.delete({ where: { id: req.params.id } });
+    await prisma.notebook.delete({ where: { id: req.params.id, userId: req.userId! } });
     res.status(204).end();
   } catch (err) {
     next(err);

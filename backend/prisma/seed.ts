@@ -1,19 +1,28 @@
 import { PrismaClient } from '@prisma/client';
+import bcrypt from 'bcrypt';
 
 const prisma = new PrismaClient();
 
 async function main() {
-  const existing = await prisma.notebook.count();
+  const existing = await prisma.user.count();
   if (existing > 0) {
     console.log('Database already seeded, skipping.');
     return;
   }
+
+  // Create demo user
+  const hash = await bcrypt.hash('demo', 10);
+  const user = await prisma.user.create({
+    data: { username: 'demo', password: hash },
+  });
+  console.log(`Seeded user: ${user.username} (password: demo)`);
 
   const notebook = await prisma.notebook.create({
     data: {
       name: 'Mein Notizbuch',
       color: '#7B68EE',
       sortOrder: 0,
+      userId: user.id,
       sections: {
         create: [
           {

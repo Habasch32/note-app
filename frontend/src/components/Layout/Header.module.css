@@ -148,3 +148,24 @@
 .themeToggle:hover {
   background: rgba(255, 255, 255, 0.15);
 }
+
+.username {
+  font-size: 13px;
+  color: rgba(255, 255, 255, 0.85);
+  font-weight: 500;
+}
+
+.logoutBtn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 4px;
+  color: white;
+  transition: background 0.15s;
+}
+
+.logoutBtn:hover {
+  background: rgba(255, 255, 255, 0.15);
+}

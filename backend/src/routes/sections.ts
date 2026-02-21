@@ -20,7 +20,10 @@ sectionRouter.get('/', async (req, res, next) => {
   try {
     const { notebookId } = req.query;
     const sections = await prisma.section.findMany({
-      where: notebookId ? { notebookId: String(notebookId) } : undefined,
+      where: {
+        ...(notebookId ? { notebookId: String(notebookId) } : {}),
+        notebook: { userId: req.userId! },
+      },
       include: { _count: { select: { pages: true } } },
       orderBy: { sortOrder: 'asc' },
     });
@@ -33,6 +36,13 @@ sectionRouter.get('/', async (req, res, next) => {
 sectionRouter.post('/', async (req, res, next) => {
   try {
     const data = createSchema.parse(req.body);
+    const notebook = await prisma.notebook.findFirst({
+      where: { id: data.notebookId, userId: req.userId! },
+    });
+    if (!notebook) {
+      res.status(404).json({ error: 'Notizbuch nicht gefunden' });
+      return;
+    }
     const maxOrder = await prisma.section.aggregate({
       where: { notebookId: data.notebookId },
       _max: { sortOrder: true },
@@ -52,6 +62,13 @@ sectionRouter.post('/', async (req, res, next) => {
 sectionRouter.put('/:id', async (req, res, next) => {
   try {
     const data = updateSchema.parse(req.body);
+    const existing = await prisma.section.findFirst({
+      where: { id: req.params.id, notebook: { userId: req.userId! } },
+    });
+    if (!existing) {
+      res.status(404).json({ error: 'Sektion nicht gefunden' });
+      return;
+    }
     const section = await prisma.section.update({
       where: { id: req.params.id },
       data,
@@ -64,6 +81,13 @@ sectionRouter.put('/:id', async (req, res, next) => {
 
 sectionRouter.delete('/:id', async (req, res, next) => {
   try {
+    const existing = await prisma.section.findFirst({
+      where: { id: req.params.id, notebook: { userId: req.userId! } },
+    });
+    if (!existing) {
+      res.status(404).json({ error: 'Sektion nicht gefunden' });
+      return;
+    }
     await prisma.section.delete({ where: { id: req.params.id } });
     res.status(204).end();
   } catch (err) {

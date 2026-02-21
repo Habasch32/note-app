@@ -13,6 +13,7 @@ searchRouter.get('/', async (req, res, next) => {
 
     const pages = await prisma.page.findMany({
       where: {
+        section: { notebook: { userId: req.userId! } },
         OR: [
           { title: { contains: q, mode: 'insensitive' } },
           { plainText: { contains: q, mode: 'insensitive' } },

@@ -1,18 +1,61 @@
 const BASE = '/api';
 
+let onUnauthorized: (() => void) | null = null;
+
+export function setOnUnauthorized(handler: () => void) {
+  onUnauthorized = handler;
+}
+
+function getToken(): string | null {
+  return localStorage.getItem('token');
+}
+
 async function request<T>(url: string, options?: RequestInit): Promise<T> {
+  const token = getToken();
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+  };
+  if (token) {
+    headers['Authorization'] = `Bearer ${token}`;
+  }
+
   const res = await fetch(`${BASE}${url}`, {
-    headers: { 'Content-Type': 'application/json' },
     ...options,
+    headers: { ...headers, ...(options?.headers as Record<string, string>) },
   });
+
+  if (res.status === 401) {
+    localStorage.removeItem('token');
+    if (onUnauthorized) onUnauthorized();
+    throw new Error('Nicht authentifiziert');
+  }
+
   if (!res.ok) {
-    throw new Error(`API error: ${res.status}`);
+    const body = await res.json().catch(() => ({}));
+    throw new Error(body.error || `API error: ${res.status}`);
   }
   if (res.status === 204) return undefined as T;
   return res.json();
 }
 
+export interface AuthUser {
+  id: string;
+  username: string;
+}
+
+export interface AuthResponse {
+  token: string;
+  user: AuthUser;
+}
+
 export const api = {
+  // Auth
+  register: (data: { username: string; password: string }) =>
+    request<AuthResponse>('/auth/register', { method: 'POST', body: JSON.stringify(data) }),
+  login: (data: { username: string; password: string }) =>
+    request<AuthResponse>('/auth/login', { method: 'POST', body: JSON.stringify(data) }),
+  getMe: () => request<AuthUser>('/auth/me'),
+
   // Notebooks
   getNotebooks: () => request<import('../store/types').Notebook[]>('/notebooks'),
   createNotebook: (data: { name: string; color?: string }) =>
